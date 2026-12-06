@@ -1,0 +1,445 @@
+// SQLite: enum-like fields are String with documented valid values.
+//
+// SessionMode: REVIEW, BJT_LISTENING, BJT_LISTENING_READING, BJT_READING,
+//   KEIGO_DIRECTION, CHART_READING, BUSINESS_RESPONSE, FOUNDER_PITCH,
+//   SHADOWING, VOCAB_SPRINT, GRAMMAR_COMPRESSION
+//
+// CoursePhase: BEGINNER_DIAGNOSTIC, KANA_BOOTCAMP, SURVIVAL_A1,
+//   JLPT_N5_VOCAB, JLPT_N5_GRAMMAR, JLPT_N5_LISTENING_READING,
+//   JLPT_N4_VOCAB, JLPT_N4_GRAMMAR, JLPT_N4_LISTENING_READING, N4_TO_N3_BRIDGE,
+//   JLPT_N3_VOCAB, JLPT_N3_GRAMMAR, JLPT_N3_LISTENING_READING,
+//   BUSINESS_FOUNDATION, KEIGO_DIRECTION, BJT_400_TRAINING,
+//   BUSINESS_OUTPUT, SPRINT_1000_HOURS
+//
+// DifficultyBand: ABSOLUTE_BEGINNER, KANA, A1, N5_LOW, N5_MID, N5_HIGH,
+//   N4_LOW, N4_MID, N4_HIGH, N3_LOW, N3_MID, N3_HIGH,
+//   BUSINESS_FOUNDATION, BJT_J4, BJT_J3, BJT_J2, BJT_J1
+//
+// Skill: HIRAGANA, KATAKANA, PARTICLES, VOCABULARY, GRAMMAR, LISTENING,
+//   READING, KEIGO, CHART_INTERPRETATION, BUSINESS_RESPONSE, FOUNDER_PITCH,
+//   SHADOWING, CONVERSATION
+//
+// CardType: VOCAB, KANJI, GRAMMAR, KEIGO, CHART, LISTENING, PITCH
+//
+// Perspective: INTERNAL, EXTERNAL, CLIENT, COMPANY, NEUTRAL
+//
+// KanaScript: HIRAGANA, KATAKANA
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Card {
+  id                String   @id @default(cuid())
+  type              String   @default("VOCAB")
+  front             String
+  back              String
+  reading           String?
+  english           String?
+  example           String?
+  businessContext   String?
+  tags              String   @default("[]")
+  level             String   @default("N3")
+  phase             String   @default("JLPT_N3_VOCAB")
+  difficulty        String   @default("N3_MID")
+  perspective       String   @default("NEUTRAL")
+
+  plainForm         String?
+  sonkeigo          String?
+  kenjougo          String?
+  teineigo          String?
+
+  correctCount      Int      @default(0)
+  wrongCount        Int      @default(0)
+  averageResponseMs Int      @default(0)
+  mastery           Float    @default(0)
+  easeFactor        Float    @default(2.5)
+  intervalDays      Int      @default(0)
+  nextReviewAt      DateTime @default(now())
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  mistakes          Mistake[]
+  reviews           Review[]
+
+  @@index([phase])
+  @@index([type])
+  @@index([level])
+}
+
+model KanaItem {
+  id                String   @id @default(cuid())
+  script            String
+  kana              String
+  romaji            String
+  exampleWord       String?
+  exampleReading    String?
+  exampleEnglish    String?
+  groupName         String   @default("")
+
+  correctCount      Int      @default(0)
+  wrongCount        Int      @default(0)
+  averageResponseMs Int      @default(0)
+  mastery           Float    @default(0)
+  nextReviewAt      DateTime @default(now())
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([script])
+  @@index([groupName])
+}
+
+model ParticleDrill {
+  id              String   @id @default(cuid())
+  sentence        String
+  blankedSentence String
+  correctParticle String
+  explanation     String
+  englishTrap     String?
+  difficulty      String   @default("N5_MID")
+  // Optional structured fields (added during revamp, default-fallback for backwards compat)
+  options         String   @default("[]")  // JSON array of 4 choices including the correct particle
+  english         String?                  // full English translation
+  category        String?                  // e.g. "topic-vs-subject", "location"
+  createdAt       DateTime @default(now())
+
+  @@index([difficulty])
+  @@index([category])
+}
+
+model BeginnerDialogue {
+  id         String   @id @default(cuid())
+  title      String
+  japanese   String
+  english    String
+  situation  String
+  difficulty String   @default("A1")
+  audioPath  String?
+  createdAt  DateTime @default(now())
+}
+
+model OutputTemplate {
+  id              String   @id @default(cuid())
+  phase           String
+  title           String
+  situation       String
+  targetPattern   String
+  exampleJapanese String
+  exampleEnglish  String
+  difficulty      String   @default("N5_MID")
+  createdAt       DateTime @default(now())
+
+  @@index([phase])
+}
+
+model Passage {
+  id       String     @id @default(cuid())
+  title    String
+  bodyJa   String
+  bodyEn   String?
+  level    String     @default("N3_MID")
+  skill    String     @default("READING")
+  questions Question[]
+
+  @@index([level])
+}
+
+model AudioPrompt {
+  id           String          @id @default(cuid())
+  title        String
+  transcriptJa String
+  scenario     String?
+  durationSec  Int?
+  partKind     String          @default("BJT_LISTENING")
+
+  questions      Question[]
+  shadowingLines ShadowingLine[]
+
+  @@index([partKind])
+}
+
+model ChartPrompt {
+  id            String     @id @default(cuid())
+  title         String
+  descriptionJa String
+  axisLabelsJa  String?
+  scenario      String?
+  skill         String      @default("CHART_INTERPRETATION")
+
+  questions Question[]
+}
+
+model WrittenResponse {
+  id            String   @id @default(cuid())
+  scenarioJa    String
+  scenarioEn    String?
+  modelAnswerJa String
+  hints         String?
+  difficulty    String   @default("N5_MID")
+  skill         String   @default("BUSINESS_RESPONSE")
+  createdAt     DateTime @default(now())
+}
+
+model ShadowingLine {
+  id            String       @id @default(cuid())
+  japanese      String
+  romaji        String?
+  english       String?
+  chunkMarkers  String?
+  sortOrder     Int          @default(0)
+  audioPromptId String?
+  audioPrompt   AudioPrompt? @relation(fields: [audioPromptId], references: [id], onDelete: SetNull)
+
+  @@index([audioPromptId])
+}
+
+model Question {
+  id            String       @id @default(cuid())
+  passageId     String?
+  passage       Passage?     @relation(fields: [passageId], references: [id], onDelete: Cascade)
+  audioPromptId String?
+  audioPrompt   AudioPrompt? @relation(fields: [audioPromptId], references: [id], onDelete: Cascade)
+  chartPromptId String?
+  chartPrompt   ChartPrompt? @relation(fields: [chartPromptId], references: [id], onDelete: Cascade)
+
+  promptJa     String
+  choicesJa    String
+  correctIndex Int
+  explanation  String?
+  skill        String?
+
+  @@index([passageId])
+  @@index([audioPromptId])
+  @@index([chartPromptId])
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  cardId     String
+  card       Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  correct    Boolean
+  responseMs Int
+  mode       String   @default("REVIEW")
+  createdAt  DateTime @default(now())
+
+  @@index([cardId])
+  @@index([mode])
+}
+
+model Mistake {
+  id          String   @id @default(cuid())
+  cardId      String
+  card        Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  mistakeType String
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@index([cardId])
+}
+
+model StudySession {
+  id                String    @id @default(cuid())
+  mode              String    @default("REVIEW")
+  category          String    @default("General")
+  startedAt         DateTime  @default(now())
+  endedAt           DateTime?
+  totalQuestions    Int       @default(0)
+  correctQuestions  Int       @default(0)
+  averageResponseMs Int       @default(0)
+  notes             String?
+
+  @@index([mode])
+}
+
+model TimerBlock {
+  id             String   @id @default(cuid())
+  category       String
+  title          String
+  status         String   @default("BACKLOG")
+  minutesPlanned Int      @default(25)
+  minutesDone    Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([status])
+}
+
+model PhaseProgress {
+  id             String    @id @default(cuid())
+  phase          String    @unique
+  readinessScore Float     @default(0)
+  hoursLogged    Float     @default(0)
+  unlocked       Boolean   @default(true)
+  completedAt    DateTime?
+  updatedAt      DateTime  @updatedAt
+}
+
+// Dictionary data models
+model DictionaryEntry {
+  id          String   @id @default(cuid())
+  kanji       String?
+  kana        String?
+  romaji      String?
+  english     String
+  partOfSpeech String?
+  tags        String   @default("[]")
+  common      Boolean  @default(false)
+  jlptLevel   String?
+  createdAt   DateTime @default(now())
+
+  @@index([kanji])
+  @@index([kana])
+  @@index([english])
+  @@index([jlptLevel])
+}
+
+model KanjiEntry {
+  id            String   @id @default(cuid())
+  kanji         String   @unique
+  onyomi        String?
+  kunyomi       String?
+  meanings      String
+  strokeCount   Int?
+  jlptLevel     String?
+  grade         Int?
+  frequency     Int?
+  radical       String?
+  radicalNumber Int?
+  createdAt     DateTime @default(now())
+
+  @@index([kanji])
+  @@index([jlptLevel])
+  @@index([grade])
+  @@index([frequency])
+}
+
+model ExampleSentence {
+  id         String   @id @default(cuid())
+  japanese   String
+  english    String?
+  audioUrl   String?
+  tags       String   @default("[]")
+  difficulty String?
+  createdAt  DateTime @default(now())
+
+  @@index([japanese])
+  @@index([english])
+  @@index([difficulty])
+}
+
+// Grammar lesson (for the revamped /n5 /n4 /n3 lesson hubs).
+// Each entry is a grammar pattern with explanation + examples.
+model GrammarLesson {
+  id          String   @id @default(cuid())
+  level       String                  // "N5", "N4", "N3"
+  category    String                  // "particle", "verb", "adjective", "expression" ...
+  pattern     String                  // grammatical structure
+  english     String                  // English meaning
+  explanation String                  // pedagogical explanation
+  examples    String                  // JSON array of {ja, reading, en}
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([level])
+  @@index([category])
+}
+
+// Pre-built reading passages (richer than `Passage` legacy model:
+// structured questions, vocab hints, source citation).
+model ReadingLesson {
+  id        String   @id @default(cuid())
+  title     String
+  titleEn   String
+  level     String                    // "N5", "N4", "N3", "N2_BJT"
+  bodyJa    String
+  bodyEn    String
+  questions String                    // JSON array of {promptJa, promptEn, choices[], correctIndex, explanationEn}
+  vocabHints String  @default("[]")   // JSON array of {ja, reading, en}
+  createdAt DateTime @default(now())
+
+  @@index([level])
+}
+
+// Listening prompts (richer than legacy `AudioPrompt`):
+// transcripts, full Q&A, level, scenario, designed for adaptive UI.
+model ListeningLesson {
+  id            String   @id @default(cuid())
+  title         String
+  scenario      String
+  level         String                  // "N5", "N4", "N3", "N2_BJT"
+  partKind      String                  // "BJT_LISTENING" or "BJT_LISTENING_READING"
+  transcriptJa  String
+  transcriptEn  String
+  durationSec   Int      @default(60)
+  audioPath     String?
+  questions     String                  // JSON array of MCQ
+  createdAt     DateTime @default(now())
+
+  @@index([level])
+  @@index([partKind])
+}
+
+// Chart prompts (renderable charts with structured data + Qs).
+model ChartLesson {
+  id          String   @id @default(cuid())
+  title       String
+  titleEn     String
+  description String
+  scenario    String
+  chartType   String                    // "bar" | "line" | "pie"
+  xLabel      String?
+  yLabel      String?
+  unit        String?
+  dataJson    String                    // JSON array of {label, value}
+  questions   String                    // JSON array of MCQ
+  createdAt   DateTime @default(now())
+}
+
+// Keigo lesson (sonkeigo / kenjougo / teineigo conversion drill).
+model KeigoLesson {
+  id        String   @id @default(cuid())
+  plain     String   @unique
+  reading   String
+  teineigo  String
+  sonkeigo  String
+  kenjougo  String
+  english   String
+  example   String?
+  exampleEn String?
+  category  String   @default("regular") // "irregular" | "regular"
+  createdAt DateTime @default(now())
+
+  @@index([category])
+}
+
+// Business response submissions (Q + user reply + grade).
+model BusinessSubmission {
+  id          String   @id @default(cuid())
+  scenarioId  String
+  responseJa  String
+  scoreSelf   Int?                      // user self-grade 0-5
+  feedback    String?
+  createdAt   DateTime @default(now())
+
+  @@index([scenarioId])
+}
+
+// Pitch generation history (output of /api/pitch).
+model PitchOutput {
+  id           String   @id @default(cuid())
+  inputEn      String
+  naturalJa    String
+  businessJa   String?
+  keigoJa      String?
+  thirtySecJa  String?
+  vocab        String   @default("[]")  // JSON array of {ja, reading, en}
+  shadowing    String   @default("[]")  // JSON chunks
+  createdAt    DateTime @default(now())
+}
